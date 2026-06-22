@@ -23,16 +23,18 @@ PSRAM: "OPI PSRAM"
 #include "imu.h"
 #include "novram.h"
 #include "sercom.h"
+#include "gnss.h"
 #include "button_bsp.h"
 
 
-// define tasks 
+// define tasks
 void Task_IMU 	( void *pvParameters );
 void Task_UI  	( void *pvParameters );
 void Task_COM  	( void *pvParameters );
 void Task_TRK 	( void *pvParameters );
-void Task_KEY	( void *pvParameters ); 
-void Task_RG	( void *pvParameters ); 
+void Task_KEY	( void *pvParameters );
+void Task_RG	( void *pvParameters );
+void Task_GNSS	( void *pvParameters ); 
 
 void compass_calibration_dialog(void);
 
@@ -129,6 +131,15 @@ void setup ()
     	,  1
     	,  NULL
     	,  1);		// Running in Core 1
+
+	xTaskCreatePinnedToCore(
+		Task_GNSS
+		,  "Task_GNSS"
+		,  4096
+		,  NULL
+		,  1
+		,  NULL
+		,  0);		// Running in Core 0
 
   	// Now the task scheduler, which takes over control of scheduling individual tasks, is automatically started.
 }
@@ -394,5 +405,19 @@ void Task_KEY(void *pvParameters)
 	}
 }
 
+
+/******************************************************************************
+GNSS Task: empfängt und parsed GPS/GNSS NMEA Daten
+Serial1 auf P1 Connector: TX=GPIO1 (Pin7), RX=GPIO2 (Pin9)
+******************************************************************************/
+void Task_GNSS(void *pvParameters)
+{
+	(void) pvParameters;
+
+	vTaskDelay(1000 / portTICK_PERIOD_MS);
+
+	gnss_init();
+	gnss_loop();
+}
 
 
