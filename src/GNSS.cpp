@@ -71,8 +71,17 @@ static void parse_rmc(const char *s)
     if (status[0] != 'A')
         return;     // kein Fix
 
-    double lat = nmea_to_decimal(nmea_field(s, 3), nmea_field(s, 4)[0]);
-    double lon = nmea_to_decimal(nmea_field(s, 5), nmea_field(s, 6)[0]);
+    // nmea_field() nutzt einen statischen Puffer — Felder einzeln kopieren
+    // bevor der nächste Aufruf den Puffer überschreibt
+    char lat_str[12], lon_str[12];
+    char lat_h, lon_h;
+    strncpy(lat_str, nmea_field(s, 3), sizeof(lat_str) - 1); lat_str[sizeof(lat_str)-1] = '\0';
+    lat_h = nmea_field(s, 4)[0];
+    strncpy(lon_str, nmea_field(s, 5), sizeof(lon_str) - 1); lon_str[sizeof(lon_str)-1] = '\0';
+    lon_h = nmea_field(s, 6)[0];
+
+    double lat = nmea_to_decimal(lat_str, lat_h);
+    double lon = nmea_to_decimal(lon_str, lon_h);
     float  spd = atof(nmea_field(s, 7)) * 1.852f;  // knots -> km/h
     float  crs = atof(nmea_field(s, 8));
 

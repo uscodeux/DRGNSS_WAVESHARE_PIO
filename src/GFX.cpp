@@ -14,6 +14,7 @@ Display Grafics Funktions
 #include "trk.h"
 #include "imu.h"
 #include "gfx.h"
+#include "gnss.h"
 
 /* constants  ****************************************************************/
 
@@ -93,6 +94,12 @@ Display Grafics Funktions
 #define GFX_DAT_CURSOR_Y_TRSUM		28
 #define GFX_DAT_CURSOR_X_IX			220
 #define GFX_DAT_CURSOR_Y_IX			GFX_DAT_CURSOR_Y_HEAD
+
+// GPS Anzeigebereich am unteren Displayrand
+#define GPS_PANEL_Y     318     // Trennung Kompass / GPS-Daten
+#define GPS_PANEL_H     (GFX_HEIGHT - GPS_PANEL_Y)   // 82 px
+#define GPS_LINE1_Y     334     // Baseline Zeile 1 (Status)
+#define GPS_LINE2_Y     356     // Baseline Zeile 2 (Koordinaten)
 
 // Kompass Kreis Konstanten
 #define MC_COCE_R					((GFX_WIDTH / 2)-5)	// -5 da Radius+1..3, Compass Kreis Radius
@@ -199,7 +206,47 @@ void gfx_clr(void)
 
 
 /******************************************************************************
-Draw complete user screen 
+GPS Koordinaten und Status im unteren Displaybereich anzeigen
+******************************************************************************/
+static void gfx_gnss_data(void)
+{
+    GNSS_DATA *gps = gnss_get_data();
+    char buf[44];
+
+    // Weisser Hintergrund - überdeckt Kompassbogen + Trackpunkte im GPS-Bereich
+    display.drawFilledRectangle(0, GPS_PANEL_Y, GFX_WIDTH, GPS_PANEL_H, ST7305_COLOR_WHITE);
+    // Trennlinie
+    drawLineWidth(0, GPS_PANEL_Y, GFX_WIDTH, GPS_PANEL_Y, 2.0f, ST7305_COLOR_BLACK);
+
+    u8g2_for_st73xx.setFont(u8g2_font_helvB12_tf);
+
+    if (gnss_has_fix()) {
+        // Zeile 1: Satellitenanzahl + Geschwindigkeit + Höhe
+        snprintf(buf, sizeof(buf), "%dSat  %.0fkm/h  %.0fm",
+                 gps->satellites, gps->speed_kmh, gps->altitude);
+        u8g2_for_st73xx.setCursor(8, GPS_LINE1_Y);
+        u8g2_for_st73xx.print(buf);
+
+        // Zeile 2: Koordinaten in Dezimalgrad mit Hemisphäre
+        snprintf(buf, sizeof(buf), "%c%.4f  %c%.4f",
+                 gps->lat >= 0 ? 'N' : 'S', fabs(gps->lat),
+                 gps->lon >= 0 ? 'E' : 'W', fabs(gps->lon));
+        u8g2_for_st73xx.setCursor(8, GPS_LINE2_Y);
+        u8g2_for_st73xx.print(buf);
+    } else {
+        // Kein Fix: Satellitenanzahl + Suchmeldung
+        snprintf(buf, sizeof(buf), "%dSat  GPS SUCHE...", gps->satellites);
+        u8g2_for_st73xx.setCursor(8, GPS_LINE1_Y);
+        u8g2_for_st73xx.print(buf);
+    }
+
+    // Originalfont wiederherstellen
+    u8g2_for_st73xx.setFont(u8g2_font_helvB18_tf);
+}
+
+
+/******************************************************************************
+Draw complete user screen
 ******************************************************************************/
 void gfx_ui_draw_all(float heading, float	bearing, float distance, float trmeter, int trindex)
 {	
@@ -212,12 +259,16 @@ void gfx_ui_draw_all(float heading, float	bearing, float distance, float trmeter
 	// Draw Compass circle, bearing nur wenn distance > 1m
 	gfx_trk_center_comp(heading, bearing);  
 	
-	// moving Navi Balken zeichnen		
-	gfx_navi_drawing(heading, bearing);		
+	// moving Navi Balken zeichnen
+	gfx_navi_drawing(heading, bearing);
+
+	// GPS Koordinaten und Status im unteren Displaybereich
+	gfx_gnss_data();
 
 	// Numerisches Datenfeld ausgeben: head, bear, trackmeter, aktuellen track index
-	gfx_trk_data(heading, bearing, distance, trmeter, trindex); 
-	
+	// (RG-Indikator wird hier über den GPS-Bereich gezeichnet)
+	gfx_trk_data(heading, bearing, distance, trmeter, trindex);
+
 	// Bildschirmupdate
 	display.display();
 	
